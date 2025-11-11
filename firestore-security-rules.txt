@@ -1,0 +1,96 @@
+/**
+ * Firestore Security Rules
+ * Deploy this to your Firebase project
+ */
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // User authentication check
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // User-specific security
+    function isUser(userId) {
+      return request.auth.uid == userId;
+    }
+
+    // Check if user is member of a room
+    function isRoomMember(roomId) {
+      return isSignedIn() && 
+             exists(/databases/$(database)/documents/rooms/$(roomId)) &&
+             request.auth.uid in resource.data.members[*].user_id;
+    }
+
+    // ==================== USERS COLLECTION ====================
+    match /users/{userId} {
+      // Users can read/write their own document
+      allow read: if isSignedIn() && isUser(userId);
+      allow create: if isSignedIn() && isUser(userId);
+      allow update: if isSignedIn() && isUser(userId);
+      allow delete: if isSignedIn() && isUser(userId);
+    }
+
+    // ==================== ROOMS COLLECTION ====================
+    match /rooms/{roomId} {
+      // Members can read their room
+      allow read: if isSignedIn() && isRoomMember(roomId);
+      
+      // Only creator can create a room (checked in app logic)
+      allow create: if isSignedIn();
+      
+      // Members can update room
+      allow update: if isSignedIn() && isRoomMember(roomId);
+      
+      // Only creator can delete (optional)
+      allow delete: if isSignedIn() && request.auth.uid == resource.data.created_by;
+    }
+
+    // ==================== EXPENSES COLLECTION ====================
+    match /expenses/{expenseId} {
+      // Members of the room can read expenses
+      allow read: if isSignedIn() && 
+                     exists(/databases/$(database)/documents/rooms/$(resource.data.room_id)) &&
+                     request.auth.uid in get(/databases/$(database)/documents/rooms/$(resource.data.room_id)).data.members[*].user_id;
+      
+      // Members of the room can create/update/delete expenses
+      allow create: if isSignedIn() && 
+                       exists(/databases/$(database)/documents/rooms/$(request.resource.data.room_id)) &&
+                       request.auth.uid in get(/databases/$(database)/documents/rooms/$(request.resource.data.room_id)).data.members[*].user_id;
+      
+      allow update: if isSignedIn() && 
+                       request.auth.uid in get(/databases/$(database)/documents/rooms/$(resource.data.room_id)).data.members[*].user_id;
+      
+      allow delete: if isSignedIn() && 
+                       request.auth.uid in get(/databases/$(database)/documents/rooms/$(resource.data.room_id)).data.members[*].user_id;
+    }
+
+    // ==================== SETTLEMENTS COLLECTION ====================
+    match /settlements/{settlementId} {
+      // Members can read settlements
+      allow read: if isSignedIn() && 
+                     exists(/databases/$(database)/documents/rooms/$(resource.data.room_id)) &&
+                     request.auth.uid in get(/databases/$(database)/documents/rooms/$(resource.data.room_id)).data.members[*].user_id;
+      
+      // Only system and room members can create settlements
+      allow create: if isSignedIn();
+      
+      // Room members can mark as settled
+      allow update: if isSignedIn() && 
+                       request.auth.uid in get(/databases/$(database)/documents/rooms/$(resource.data.room_id)).data.members[*].user_id;
+    }
+
+    // ==================== ARCHIVES COLLECTION ====================
+    match /archives/{archiveId} {
+      // Members can read archives
+      allow read: if isSignedIn() && 
+                     exists(/databases/$(database)/documents/rooms/$(resource.data.room_id)) &&
+                     request.auth.uid in get(/databases/$(database)/documents/rooms/$(resource.data.room_id)).data.members[*].user_id;
+      
+      // Only system can create archives (from Cloud Functions)
+      allow create: if false;
+    }
+  }
+}

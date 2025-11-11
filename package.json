@@ -1,0 +1,22 @@
+{
+  "name": "splitnest-emulator",
+  "version": "1.0.0",
+  "description": "SplitNest - Roommate Expense Tracker with Firebase Emulator",
+  "scripts": {
+    "emulator": "firebase emulators:start",
+    "emulator:clean": "firebase emulators:start --import=./emulator-backup --export-on-exit=./emulator-backup",
+    "emulator:clear": "rm -rf emulator-backup",
+    "setup": "npm install && firebase init"
+  },
+  "keywords": [
+    "expenses",
+    "roommate",
+    "firebase",
+    "emulator"
+  ],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "firebase-tools": "^12.0.0"
+  }
+}
